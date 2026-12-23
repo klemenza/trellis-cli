@@ -977,14 +977,22 @@ fi
 
 # Load SSH keys into a single ssh-agent shared by all interactive admin shells.
 # keychain reuses a running agent instead of starting one per shell, and only
-# asks for a key passphrase once per WSL boot. Older bootstrap versions
-# appended a per-shell ssh-agent block; remove it if present.
+# asks for a key passphrase once per WSL boot. Keys are added with ssh-add
+# rather than passed to keychain: keychain skips any key whose .pub file is
+# missing or not in OpenSSH format (e.g. exported by PuTTYgen), and .ppk files
+# can't be loaded at all. ssh-add only runs on a tty so VS Code's hidden
+# environment-resolving shell doesn't try (and fail) to ask for a passphrase.
+# Older bootstrap versions appended a per-shell ssh-agent block or an earlier
+# keychain block; remove them if present.
 sed -i '/^# trellis-wsl ssh-agent bootstrap$/,+2d' /home/admin/.bashrc 2>/dev/null || true
-grep -q 'trellis-wsl keychain bootstrap' /home/admin/.bashrc 2>/dev/null || cat >> /home/admin/.bashrc << 'BASHRC_SSH_AGENT'
-
+sed -i '/^# trellis-wsl keychain bootstrap$/,/^fi$/d' /home/admin/.bashrc 2>/dev/null || true
+cat >> /home/admin/.bashrc << 'BASHRC_SSH_AGENT'
 # trellis-wsl keychain bootstrap
 if command -v keychain >/dev/null 2>&1; then
-	eval "$(keychain --eval --quiet $(ls ~/.ssh/id_* 2>/dev/null | grep -v '\.pub$'))"
+	eval "$(keychain --eval --quiet)"
+	if [ -t 0 ] && ! ssh-add -l >/dev/null 2>&1; then
+		ssh-add $(ls ~/.ssh/id_* 2>/dev/null | grep -vE '\.(pub|ppk)$')
+	fi
 fi
 BASHRC_SSH_AGENT
 chown admin:admin /home/admin/.bashrc
