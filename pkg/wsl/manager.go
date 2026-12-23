@@ -926,11 +926,16 @@ fi
 # When multiple PHP extensions are installed, each triggers a php-fpm restart.
 # Without this, systemd's default rate limit (5 starts per 10s) causes failures
 # with "Start request repeated too quickly" during first provision.
-mkdir -p /etc/systemd/system/php8.3-fpm.service.d
-cat > /etc/systemd/system/php8.3-fpm.service.d/override.conf << 'SYSTEMD_OVERRIDE'
+# The PHP version is chosen by the Trellis project (php_version), which isn't
+# known here, so write the override for every plausible version. Drop-ins for
+# units that don't exist are ignored by systemd.
+for v in 7.4 8.0 8.1 8.2 8.3 8.4 8.5 8.6 8.7 8.8 8.9 9.0; do
+	mkdir -p "/etc/systemd/system/php${v}-fpm.service.d"
+	cat > "/etc/systemd/system/php${v}-fpm.service.d/override.conf" << 'SYSTEMD_OVERRIDE'
 [Unit]
 StartLimitIntervalSec=0
 SYSTEMD_OVERRIDE
+done
 
 # Copy SSH keys from the Windows .ssh directory into a real ext4 ~/.ssh.
 # A symlink to /mnt/c doesn't work: DrvFS reports the keys as 0644, so
